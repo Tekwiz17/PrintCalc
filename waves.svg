@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="none">
+<defs>
+<linearGradient id="sky" x2=".4" y2="1"><stop stop-color="#fff7ef"/><stop offset=".44" stop-color="#ffdfc8"/><stop offset=".75" stop-color="#ff9474"/><stop offset="1" stop-color="#fc5935"/></linearGradient>
+<linearGradient id="a" x2=".2" y2="1"><stop stop-color="#fff1ba"/><stop offset=".28" stop-color="#ffac78"/><stop offset=".67" stop-color="#ff5c3b"/><stop offset="1" stop-color="#d72b43"/></linearGradient>
+<linearGradient id="b" x2=".3" y2="1"><stop stop-color="#fff1ce"/><stop offset=".18" stop-color="#ffb890"/><stop offset=".47" stop-color="#ff7153"/><stop offset=".8" stop-color="#ff4533"/><stop offset="1" stop-color="#c52348"/></linearGradient>
+</defs>
+<path fill="url(#sky)" d="M0 0H1600V1000H0Z"/>
+<path fill="url(#a)" d="M0 306C450 458 497 1141 1600 368V1000H0Z"/>
+<path fill="url(#b)" d="M1600 166C1320 229 1262 924 0 698V1000H1600Z"/>
+<path fill="url(#a)" d="M0 549C410 965 882 644 1146 1000H0Z"/>
+<path fill="url(#b)" d="M1600 526C1390 825 920 771 612 1000H1600Z"/>
+</svg>
