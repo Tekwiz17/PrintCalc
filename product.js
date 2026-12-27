@@ -1,5 +1,5 @@
 const highRes={
- "X1 Carbon": "https://wiki.bambulab.com/stock-images/new/x1_series.png",
+ "X1 Carbon": "https://robocraze.com/cdn/shop/files/57_6d1c7c1c-31b1-4e5d-ba48-a050535263a6_1200x.png?v=1760610364",
  "P2S": "https://3dprintersuperstore.com.au/cdn/shop/files/p2s-bambu-lab_1200x.png?v=1760483918",
  "A1": "https://robocraze.com/cdn/shop/files/1_Bambu_Lab_A1_3D_Printer.png?v=1753949250",
  "H2C": "https://mc10318polyalkemi.blob.core.windows.net/mc10318no-polyalkemi-public/mc10318nopolyalkemi/13897/image/ef1edd07-ec50-4e26-b39c-a94f26c756a9/bambu-h2c_4.w1200.png",

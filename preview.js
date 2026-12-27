@@ -87,14 +87,14 @@ function mountPreview(job,selection,reprice){
   }
   chip('#plates','Entire project',scope.whole,()=>{selection.reset();original=true;reprice();show()})
   job.views.forEach((v,i)=>{
-   const b=chip('#plates','Plate '+v.id,i===index&&!scope.whole,()=>{index=i;original=true;show()})
-   if(i===index)b.classList.add('viewing')
+   const b=chip('#plates','Plate '+v.id,!scope.whole&&v.parts.every(selection.includes),()=>{index=i;original=true;show()})
+   if(i===index){b.classList.add('viewing');b.setAttribute('aria-current','true')}
   })
   const scene=$('#scene'),full=view.parts.every(selection.includes)
-  if(view.thumb&&original&&(full||!items.length)){
+  if(view.thumb&&(!items.length||original&&full)){
    let img=new Image(),url=URL.createObjectURL(view.thumb)
    img.onload=()=>URL.revokeObjectURL(url)
-   img.onerror=()=>{URL.revokeObjectURL(url);if(img.isConnected){original=false;show()}}
+   img.onerror=()=>{URL.revokeObjectURL(url);if(img.isConnected){view.thumb=null;original=false;show()}}
    img.alt='Slicer preview for plate '+view.id;img.src=url;scene.append(img)
    if(items.length)chip('#controls','View 3D',false,()=>{original=false;show()})
   }else if(items.length){
@@ -118,7 +118,7 @@ function mountPreview(job,selection,reprice){
   hint.textContent=scope.whole?'Select a part to start a custom quote.':scope.count+' selected across '+scope.groups.length+' plate'+(scope.groups.length===1?'':'s')+' · Tap parts to add or remove.'
   panel.append(hint)
   const tabs=$('#plates'),current=tabs.querySelector('.viewing')
-  if(current.offsetLeft+current.offsetWidth>tabs.clientWidth)tabs.scrollLeft=current.offsetLeft-20
+  if(current.offsetLeft+current.offsetWidth>tabs.clientWidth)tabs.scrollLeft=current.offsetLeft+current.offsetWidth-tabs.clientWidth+6
  }
  show()
 }
