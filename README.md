@@ -17,3 +17,11 @@ Nominal dimensions and nozzle sizes drawn from [OrcaSlicer machine profiles](htt
 ## Smoke test
 
 Choose Snapmaker U1 and check four tools. Try the sample print with default rates. Expect $11.61 suggested and $3.06 production cost. Change the roll mass to zero and verify the quote disappears.
+
+## Printer selection and preview
+
+Search across 195 profiles or choose Custom. Set dimensions in mm and configure up to 16 nozzles. Export and import JSON via Printer setup. P3C supports five tools by default and up to seven. H3C supports nine. See the [P3C specifications](https://store.bblcdn.com/s7/qktwm/ab72a00d260148d3b88d94507eba52a2/P3C_Spec.pdf) and [H3C launch](https://blog.bambulab.com/tool-changer-game-changer-bambu-lab-presents-h3c-the-defining-new-generation-of-3d-printers/).
+
+Additional printer data and remote catalog images come from [Bambu Studio](https://github.com/bambulab/BambuStudio/tree/master/resources/profiles/BBL), [Creality Print](https://github.com/CrealityOfficial/CrealityPrint/tree/main/resources/profiles/Creality), OrcaSlicer, [Cura](https://github.com/Ultimaker/Cura/tree/main/resources/definitions), manufacturers and retailers listed by URL in photos.js. Images belong to their respective owners and may show related variants. External image hosts receive normal image requests. Models and settings stay local.
+
+Use the plate buttons to switch views. Select an object to isolate it. Drag the mesh to orbit. The grid is illustrative. Pricing always covers the full file. Embedded plate images preserve slicer painting. The rotatable mesh supports base materials, color groups and common extruder assignments, not proprietary paint masks or textures. Geometry with no assigned color uses orange. Sliced-only projects need embedded images for visual previews. Open tests.html to run browser checks.

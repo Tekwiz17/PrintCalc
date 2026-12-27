@@ -1,7 +1,6 @@
 const $=s=>document.querySelector(s),form=$('#form'),art=$('#art'),cap=$('#caption')
 let config={brand:'Bambu Lab',model:'X1 Carbon',tools:[.4],multi:false},job,step=0
 const arrow='<svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 10H17M11 4L17 10 11 16"/></svg>'
-const choices=(label,id,list,value,fn='')=>`<label>${label}<select id="${id}" onchange="${fn}">${list.map(x=>`<option ${x==value?'selected':''}>${x}</option>`).join('')}</select></label>`
 const field=(label,id,value,min=0)=>`<label>${label}<input id="${id}" type=number step=any min="${min}" value="${value}"></label>`
 const number=id=>Number($('#'+id).value)
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -11,26 +10,102 @@ function go(n){
  $('nav').innerHTML=['Printer','Model','Pricing'].map((s,i)=>`<button class="${n===i?'active':''}" ${i>n?'disabled':''} onclick="go(${i})"><i>${i<n?'✓':i+1}</i>${s}</button>`).join('<b></b>')
  ;[setup,upload,pricing][n]()
 }
-function selectPrinter(brand,model){
- model=model||printers.find(p=>p[0]===brand)[1]
- config={brand,model,multi:/MMU|CFS|AD5X/.test(model),tools:Array(/H2C/.test(model)?7:/8T/.test(model)?8:/5T/.test(model)?5:/4T|U1|Creator 5/.test(model)?4:/Dual|Artisan|^J1|H2D|X2D|Creator Pro|Dreamer|3 Ultra/.test(model)?2:1).fill(.4)}
+let preset,custom
+function setMode(isCustom){
+ if(config.custom)custom=config
+ else preset=config
+ config=isCustom?(custom||{custom:true,brand:'Custom',model:'My printer',size:[220,220,250],tools:[.4],multi:false}):preset||{brand:'Bambu Lab',model:'X1 Carbon',tools:[.4],multi:false}
  setup()
 }
+function selectPrinter(brand,model){
+ config={brand,model,multi:/MMU|CFS|AD5X|[PH]3C/.test(model),tools:Array(model==='H3C'?9:/H2C/.test(model)?7:/8T/.test(model)?8:/5T|P3C/.test(model)?5:/4T|U1|Creator 5/.test(model)?4:/Dual|Artisan|^J1|H2D|X2D|Creator Pro|Creator [34]|^Dreamer$|3 Ultra|2T|CR-X|^Inventor$/.test(model)?2:1).fill(.4)}
+ setup()
+}
+const options=new Map()
+function choice(title,key,value,list,fn){
+ options.set(key,{title,list,fn,value})
+ return `<div class=label>${title}<button class=choice id="${key}" aria-haspopup="dialog" onclick="chooseOption('${key}')">${esc(String(value))}</button></div>`
+}
+function chooseOption(key){
+ const {title,list,fn,value}=options.get(key),box=$('#searchBox'),results=$('#results'),search=key==='model'
+ $('#pickerTitle').textContent=title
+ box.hidden=!search;box.value=''
+ const normalize=s=>s.toLowerCase().replace(/[^a-z0-9+]/g,'')
+ function show(){
+  results.replaceChildren()
+  for(let item of list){
+   let name=search?item[0]+' '+item[1]:String(item)
+   if(!box.value.trim().split(/\s+/).every(s=>normalize(name).includes(normalize(s))))continue
+   let btn=document.createElement('button')
+   btn.textContent=name
+   if(search){
+    let sub=document.createElement('small')
+    sub.textContent=item.slice(2,5).join(' × ')+' mm'
+    btn.append(sub)
+   }
+   if(name===String(value))btn.className='chosen'
+   btn.onclick=()=>{picker.close();fn(item);setup();$('#'+key)?.focus()}
+   results.append(btn)
+  }
+  if(!results.children.length)results.textContent='No matching presets. Try Custom.'
+  results.scrollTop=0
+ }
+ box.oninput=show
+ box.onkeydown=e=>{if(e.key==='Enter')results.querySelector('button')?.click();if(e.key==='ArrowDown')results.querySelector('button')?.focus()}
+ show();picker.showModal()
+ if(search)box.focus()
+ else results.querySelector('.chosen')?.focus()
+}
+function caption(){
+ cap.innerHTML=esc((config.custom?'':config.brand+' ')+config.model)+'<small>'+config.size.join(' × ')+' mm build volume</small>'
+}
+function photo(){
+ const {brand,model}=config,name=brand+' '+model
+ art.replaceChildren()
+ if(config.custom){art.innerHTML='<img class=mark src="favicon.svg" alt="">';return}
+ const root=brand==='Bambu Lab'?'bambulab/BambuStudio/master/resources/profiles/BBL':'OrcaSlicer/OrcaSlicer/main/resources/profiles/'+brand
+ let urls=[...(photos[name]||['https://raw.githubusercontent.com/'+root+'/'+encodeURIComponent(name.replace(' CFS-C','_CFS-C'))+'_cover.png'])]
+ const img=new Image()
+ img.referrerPolicy='no-referrer';img.className='product';img.alt=name
+ img.onerror=()=>{if(urls.length)img.src=urls.shift();else img.replaceWith('Photo unavailable')}
+ if(urls.length){img.src=urls.shift();art.append(img)}else art.textContent='Photo unavailable'
+}
 function setup(){
- let {brand,model,tools,multi}=config
- const [, ,x,y,z,nozzles]=printers.find(p=>p[0]===brand&&p[1]===model)
- config.size=[x,y,z]
- let system=brand==='Bambu Lab'?(/^A1/.test(model)?'AMS Lite':'AMS'):brand==='Prusa'&&/MK[34]|CORE/.test(model)&&!model.includes('INDX')?'MMU3':brand==='Creality'&&/^(K[12]|Hi|SPARKX|Ender-3 V4)/.test(model)?'CFS':/AD5X|Guider4/.test(model)?'IFS':''
+document.querySelector('.preview')?.remove()
+ options.clear()
+ let {brand,model,tools,multi,custom:isCustom}=config
+ let p=printers.find(p=>p[0]===brand&&p[1]===model)
+ if(!isCustom)config.size=p.slice(2,5)
+ let system=isCustom?'Multi-material':brand==='Bambu Lab'?(/^A1/.test(model)?'AMS Lite':model==='P3C'?'AMS 3P':model==='H3C'?'AMS 3H':'AMS'):brand==='Prusa'&&/MK[34]|CORE/.test(model)&&!model.includes('INDX')?(model.includes('MMU2')?'MMU2S':'MMU3'):brand==='Creality'&&/^(K[12]|Hi|SPARKX|Ender-3 V4)/.test(model)?'CFS':/AD5X|Guider4/.test(model)?'IFS':''
  config.system=system
- art.innerHTML='<img src="printer.svg" style="width:94%;max-height:365px" alt="Illustrative enclosed printer">'
- cap.innerHTML=brand+' '+model+'<small>'+config.size.join(' × ')+' mm build volume</small>'
- form.innerHTML='<h1>Printer setup</h1><p>Choose the printer you’ll use for this job.</p>'+
- choices('Brand','brand',['Bambu Lab','Prusa','Snapmaker','Creality','Flashforge'],brand,'selectPrinter(this.value)')+
- choices('Printer model','model',printers.filter(p=>p[0]===brand).map(p=>p[1]),model,'selectPrinter(config.brand,this.value)')+
- (/^XL|H2C|INDX/.test(model)?choices('Installed nozzles','count',/^XL/.test(model)?[1,2,5]:Array.from({length:model.includes('8T')?8:model.includes('4T')?4:7},(_,i)=>i+1),tools.length,'config.tools=Array.from({length:+this.value},(_,i)=>config.tools[i]||0.4);setup()'):'')+
- '<div class="tools">'+tools.map((d,i)=>choices(tools.length>1?'Tool '+(i+1):'Nozzle diameter','nozzle'+i,nozzles.map(v=>v+' mm'),d+' mm','config.tools['+i+']=parseFloat(this.value)')).join('')+'</div>'+
+ photo();caption()
+ let max=isCustom?16:model==='H3C'?9:/[PH][23]C/.test(model)?7:model.includes('8T')?8:model.includes('4T')?4:0
+ let counts=!isCustom&&/^XL/.test(model)?[1,2,5]:Array.from({length:max},(_,i)=>i+1)
+ let fields=isCustom?`<label>Printer name<input id=customName type=text maxlength=70 required></label><div class=row>${config.size.map((v,i)=>field('XYZ'[i]+' (mm)','size'+i,v,1)).join('')}</div>`:
+ choice('Printer','model',brand+' '+model,printers,r=>selectPrinter(...r)) 
+ form.innerHTML=`<h1>Printer setup</h1><div class="segments"><button aria-pressed="${!isCustom}" onclick="setMode(false)">Preset</button><button aria-pressed="${!!isCustom}" onclick="setMode(true)">Custom</button></div>`+fields+
+ (counts.length?choice('Installed nozzles','count',tools.length,counts,n=>config.tools=Array.from({length:n},(_,i)=>tools[i]||.4)):'')+
+ '<div class="tools">'+tools.map((d,i)=>isCustom?field('Tool '+(i+1)+' (mm)','nozzle'+i,d,.05):choice(tools.length>1?'Tool '+(i+1):'Nozzle diameter','nozzle'+i,d+' mm',p[5].map(n=>n+' mm'),s=>tools[i]=parseFloat(s))).join('')+'</div>'+
  (system?`<label class="row">${system} enabled<input type=checkbox role=switch ${multi?'checked':''} onchange="config.multi=this.checked"></label>`:'')+
- '<button class=primary onclick="save();go(1)">Continue '+arrow+'</button><div class="row"><button class=link onclick="download()"><svg width="16" height="17" stroke="currentColor" fill="none" stroke-width="1.6"><path d="M8 1V11M4 7L8 11 12 7M1 11V15H15V11"/></svg>Save config</button><button class=link onclick="document.querySelector(&quot;#restore&quot;).click()">Load config</button></div><input type=file hidden id=restore accept=".json" onchange="restoreFile(this)"><p id=error role=alert></p>'
+ '<button class=primary onclick="if(validConfig()){save();go(1)}">Continue '+arrow+'</button><div class="row"><button class=link onclick="if(validConfig())download()">Export config ↓</button><button class=link onclick="document.querySelector(&quot;#restore&quot;).click()">Import config ↑</button></div><input type=file hidden id=restore accept=".json" onchange="restoreFile(this)"><p id=error role=alert></p>'
+ if(isCustom){
+  $('#customName').value=model
+  for(let input of form.querySelectorAll('input[type=number],input[type=text]')){
+   input.required=true
+   if(input.type==='number')input.max=input.id.startsWith('size')?10000:5
+   input.oninput=()=>{
+    config.model=$('#customName').value.trim()
+    config.size=config.size.map((_,i)=>number('size'+i))
+    config.tools=tools.map((_,i)=>number('nozzle'+i))
+    caption()
+   }
+  }
+ }
+}
+function validConfig(){
+ if(!config.custom)return true
+ if(!config.model||form.querySelector(':invalid')){$('#error').textContent='Enter a name, dimensions from 1–10000 mm and nozzles from 0.05–5 mm.';return false}
+ return true
 }
 function save(){try{localStorage.setItem('printcalc',JSON.stringify(config))}catch{}}
 function download(){
@@ -38,8 +113,14 @@ function download(){
  a.download='PrintCalc-'+config.model+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(config,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 function restore(c){
+ if(c.custom===true){
+  const range=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max
+  if(typeof c.model!=='string'||!c.model.trim()||c.model.length>70||!Array.isArray(c.size)||c.size.length!==3||!c.size.every(n=>range(n,1,10000))||!Array.isArray(c.tools)||!c.tools.length||c.tools.length>16||!c.tools.every(n=>range(n,.05,5)))throw Error()
+  config={custom:true,brand:'Custom',model:c.model.trim(),size:c.size,tools:c.tools,multi:!!c.multi}
+  return
+ }
  let p=printers.find(p=>p[0]===c.brand&&p[1]===c.model)
- if(!p||!Array.isArray(c.tools)||!c.tools.length||c.tools.length>8||!c.tools.every(d=>p[5].includes(d)))throw Error()
+ if(!p||!Array.isArray(c.tools)||!c.tools.length||c.tools.length>9||!c.tools.every(d=>p[5].includes(d)))throw Error()
  config={brand:c.brand,model:c.model,tools:c.tools,multi:!!c.multi}
 }
 async function restoreFile(input){try{restore(JSON.parse(await input.files[0].text()));setup()}catch{$('#error').textContent='Choose a valid PrintCalc configuration.'}}
@@ -58,7 +139,7 @@ async function read(file){
  job={...data,name:file.name};go(2)
  }catch(e){status.textContent='Couldn’t read model. '+e.message}
 }
-function sample(){job={name:'Sample · Spiral vase',parts:1,plates:1,colors:['#ff683a'],grams:84,seconds:9900};go(2)}
+function sample(){job={views:sampleViews(),name:'Sample · Spiral vase',parts:1,plates:1,colors:['#ff683a'],grams:84,seconds:9900};go(2)}
 function pricing(){
  let j=job
  art.innerHTML='<small>Suggested price</small><output></output><div id=breakdown></div>'
@@ -90,7 +171,7 @@ function pricing(){
   $('#error').textContent=!valid?'Check the values above.':price<cost?'This price is below production cost.':''
  }
  form.oninput=e=>{if(e.target.closest('details'))estimate();update()}
- estimate();update()
+ estimate();update();mountPreview(j)
 }
 try{restore(JSON.parse(localStorage.getItem('printcalc')))}catch{}
 go(0)
