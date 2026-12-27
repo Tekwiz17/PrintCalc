@@ -65,10 +65,9 @@ function photo(){
  if(config.custom){art.innerHTML='<img class=mark src="favicon.svg" alt="">';return}
  const root=brand==='Bambu Lab'?'bambulab/BambuStudio/master/resources/profiles/BBL':'OrcaSlicer/OrcaSlicer/main/resources/profiles/'+brand
  let urls=[...(photos[name]||['https://raw.githubusercontent.com/'+root+'/'+encodeURIComponent(name.replace(' CFS-C','_CFS-C'))+'_cover.png'])]
- const img=new Image()
- img.referrerPolicy='no-referrer';img.className='product';img.alt=name
- img.onerror=()=>{if(urls.length)img.src=urls.shift();else img.replaceWith('Photo unavailable')}
- if(urls.length){img.src=urls.shift();art.append(img)}else art.textContent='Photo unavailable'
+ if(brand==='Bambu Lab'&&highRes[model])urls.unshift(highRes[model])
+ productPhoto(name,urls)
+
 }
 function setup(){
 document.querySelector('.preview')?.remove()
@@ -139,28 +138,34 @@ async function read(file){
  job={...data,name:file.name};go(2)
  }catch(e){status.textContent='Couldn’t read model. '+e.message}
 }
-function sample(){job={views:sampleViews(),name:'Sample · Spiral vase',parts:1,plates:1,colors:['#ff683a'],grams:84,seconds:9900};go(2)}
+function sample(){job={views:sampleViews(),name:'Sample · Vase & coaster',parts:2,plates:2,colors:['#ff683a','#42888b'],grams:84,seconds:9900};go(2)}
 function pricing(){
  let j=job
  art.innerHTML='<small>Suggested price</small><output></output><div id=breakdown></div>'
  cap.innerHTML=esc(j.name)+`<small>${j.parts||'Unknown'} part${j.parts===1?'':'s'} · ${j.plates} plate${j.plates===1?'':'s'}</small>`+j.colors.map(c=>`<span title="${c}" style="display:inline-block;width:20px;height:20px;border-radius:50%;background:${c};border:1px solid #fff;margin:6px 2px"></span>`).join('')
- let large=j.dimensions?.some((d,i)=>d>config.size[i]+.01)
- form.innerHTML='<h1>Print pricing</h1><p>'+[j.grams?'File weight':'Estimated weight',j.seconds?'file time':'estimated time'].join(' · ')+'. Adjust to match your slicer.</p>'+
- (large?'<p id=warning>Check orientation and build volume. The model may be too large.</p>':'')+
- (!j.grams||!j.seconds?'<details><summary>Estimate settings</summary><div class=row>'+field('Infill %','infill',15)+field('Density g/cm³','density',1.24,.01)+field('Flow mm³/s','flow',Math.round(7*config.tools[0]/.4*10)/10,.01)+'</div><small>PLA defaults. Allow extra weight for supports and purge.</small></details>':'')+
+ form.innerHTML='<h1>Print pricing</h1><h3 id=scopeName></h3><p id=source></p><button class=link id=resetValues hidden>Reset weight and time</button>'+
+ '<p id=warning hidden>Check orientation and build volume. The model may be too large.</p>'+
+ '<details><summary>Estimate settings</summary><div class=row>'+field('Infill %','infill',15)+field('Density g/cm³','density',1.24,.01)+field('Flow mm³/s','flow',Math.round(7*config.tools[0]/.4*10)/10,.01)+'</div><small>PLA defaults. Allow extra weight for supports and purge.</small></details>'+
  '<div class=row>'+field('Filament (g)','grams',j.grams||0,.001)+field('Time (hours)','hours',0,.001)+'</div><div class=row>'+field('Roll cost ($)','cost',20)+field('Roll weight (g)','weight',1000,.01)+'</div><div class=row>'+field('Filament multiplier','factor',2)+field('Hourly charge ($)','rate',3)+'</div>'+field('Machine running cost ($/hour)','running',.5)+'<p id=error role=status></p><button class=primary onclick="go(1)">New print '+arrow+'</button>'
  if($('#infill'))$('#infill').max=100
+ const selection=projectSelection(j),overrides=new Map()
+ let scope
  function estimate(){
-  let g=j.grams
-  if(!g){
-   let shell=Math.min(j.volume,j.area*config.tools[0]*2)
-   g=(shell+(j.volume-shell)*number('infill')/100)*number('density')/1000
-   $('#grams').value=g.toFixed(2)
-  }
-  $('#hours').value=((j.seconds||g*1000/number('density')/number('flow')*1.2+300*j.plates)/3600).toFixed(3)
+  scope=selection.scope()
+  const m=measurements(j,scope),saved=overrides.get(scope.key)
+  $('#grams').value=saved?.grams??(scope.count&&!m.manualWeight?m.grams.toFixed(2):'')
+  $('#hours').value=saved?.hours??(scope.count&&!m.manualTime?(m.seconds/3600).toFixed(3):'')
+  $('#scopeName').textContent=scope.label
+  $('#source').textContent=!scope.count?'Choose a part, plate or the entire project.':saved?'Using edited values for this selection.':m.manualTime||m.manualWeight?'Missing part data. Enter weight and time from your slicer.':[m.estimatedWeight?'Estimated weight':'File weight',m.estimatedTime?'estimated time':'file time'].join(' · ')+'. Adjust to match your slicer.'
+  $('details').hidden=!m.estimatedTime&&!m.estimatedWeight
+  $('#resetValues').hidden=!saved
+  for(const id of ['grams','hours'])$('#'+id).disabled=!scope.count
+  let dims=scope.groups.flatMap(g=>g.parts).map(p=>p.dimensions).filter(Boolean)
+  $('#warning').hidden=!dims.some(d=>d.some((x,i)=>x>config.size[i]+.01))
  }
+ $('#resetValues').onclick=()=>{overrides.delete(scope.key);estimate();update()}
  function update(){
-  let valid=[...form.querySelectorAll('input')].every(e=>e.value!==''&&e.validity.valid)
+  let valid=!!scope.count&&[...form.querySelectorAll('input')].filter(e=>!e.closest('details[hidden]')).every(e=>e.value!==''&&e.validity.valid)
   const cents=n=>Math.round((n+Number.EPSILON)*100)
   let raw=number('grams')*number('cost')/number('weight'),material=cents(raw),hours=number('hours')
   let cost=material+cents(hours*number('running')),price=cents(raw*number('factor'))+cents(hours*number('rate'))
@@ -168,10 +173,16 @@ function pricing(){
   const money=n=>'$'+(n/100).toFixed(2)
   $('output').textContent=valid?money(price):'—'
   $('#breakdown').innerHTML=valid?`<p>Filament ${money(material)} · Machine ${money(cost-material)}</p><h3>Production cost ${money(cost)}</h3><p>Estimated profit ${money(price-cost)}</p>`:''
-  $('#error').textContent=!valid?'Check the values above.':price<cost?'This price is below production cost.':''
+  $('#error').textContent=!scope.count?'':!valid?'Check the values above.':price<cost?'This price is below production cost.':''
  }
- form.oninput=e=>{if(e.target.closest('details'))estimate();update()}
- estimate();update();mountPreview(j)
+ form.oninput=e=>{if(e.target.closest('details')){overrides.delete(scope.key);estimate()}
+  if(['hours','grams'].includes(e.target.id)){
+   overrides.set(scope.key,{grams:$('#grams').value,hours:$('#hours').value})
+   $('#source').textContent='Using edited values for this selection.'
+   $('#resetValues').hidden=false
+  }
+  update()}
+ estimate();update();mountPreview(j,selection,()=>{estimate();update()})
 }
 try{restore(JSON.parse(localStorage.getItem('printcalc')))}catch{}
 go(0)

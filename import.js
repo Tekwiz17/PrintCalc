@@ -59,6 +59,12 @@ function standalone(buf,obj){
  let {faces,...metrics}=m.result()
  if(!groups.length||groups[0].start)groups.unshift({name:'Object 1',start:0})
  let items=groups.map((g,i)=>({name:g.name,faces:faces.slice(g.start,groups[i+1]?.start),color:'#ed7047'})).filter(g=>g.faces.length)
+ for(let item of items){
+  if(items.length===1){Object.assign(item,metrics);continue}
+  let part=mesh()
+  for(let f of item.faces)part.tri(...f)
+  Object.assign(item,part.result())
+ }
  return {...metrics,parts:items.length,plates:1,colors:[],views:[{id:1,items}]}
 }
 const tags=(d,s)=>Array.from(d.getElementsByTagNameNS('*',s)),attr=(n,k)=>n.getAttribute(k),meta=(e,key)=>tags(e,'metadata').find(n=>attr(n,'key')===key)?.getAttribute('value')
@@ -94,7 +100,9 @@ async function project(buf){
   const layout=layouts[i],info=plates[i],id=layout&&meta(layout,'plater_id')||info&&meta(info,'index')||String(i+1)
   if(layout)for(let inst of tags(layout,'model_instance'))assignments.set(meta(inst,'object_id')+':'+(meta(inst,'instance_id')||0),i)
   const thumb=files.get('metadata/plate_'+id+'.png')||files.get('metadata/plate_'+(i+1)+'.png')||files.get('metadata/top_'+id+'.png')
-  return {id,thumb,items:[],names:info?tags(info,'object').map(o=>attr(o,'name')).filter(Boolean):[],colors:info?tags(info,'filament').map(f=>safe(attr(f,'color'))).filter(Boolean):[]}
+  const grams=info&&(tags(info,'filament').reduce((n,f)=>n+(+attr(f,'used_g')||0),0)||+meta(info,'weight'))
+  const seconds=info&&+meta(info,'prediction')
+  return {id,thumb,grams,seconds,items:[],names:info?tags(info,'object').map(o=>attr(o,'name')).filter(Boolean):[],colors:info?tags(info,'filament').map(f=>safe(attr(f,'color'))).filter(Boolean):[]}
  })
  let parts=0,volume=0,area=0,dimensions=[0,0,0],visits=0,triangles=0
  const instances=new Map()
@@ -126,7 +134,7 @@ async function project(buf){
    m.tri(pts[attr(t,'v1')],pts[attr(t,'v2')],pts[attr(t,'v3')],tint)
   }
   let res=m.result();parts++;volume+=res.volume;area+=res.area;dimensions=dimensions.map((x,i)=>Math.max(x,res.dimensions[i]))
-  view.items.push({name,faces:res.faces,color:res.faces[0][3]})
+  view.items.push({name,volume:res.volume,area:res.area,dimensions:res.dimensions,faces:res.faces,color:res.faces[0][3]})
  }
  if(root){
   let doc=docs.get(root),scale=({inch:25.4,centimeter:10,meter:1000,micron:.001,foot:304.8})[attr(doc.documentElement,'unit')]||1
