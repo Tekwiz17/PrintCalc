@@ -1,0 +1,37 @@
+<!doctype html><meta charset=utf-8><title>PrintCalc smoke tests</title>
+<pre id=result>Testing…</pre>
+<iframe title="Mobile layout" width="390" height="844" src="./"></iframe>
+<script>
+const frame=document.querySelector('iframe')
+frame.onload=async()=>{
+ const w=frame.contentWindow,d=w.document,q=s=>d.querySelector(s)
+ function check(condition,label){
+  result.textContent+='\n'+(condition?'PASS ':'FAIL ')+label
+  if(!condition)throw Error(label)
+ }
+ const fit=()=>d.documentElement.scrollWidth<=390
+ const choose=(id,value)=>{q(id).value=value;q(id).dispatchEvent(new Event('change'))}
+ check(fit(),'Setup fits 390px')
+ choose('#brand','Snapmaker');choose('#model','U1')
+ check(d.querySelectorAll('.tools select').length===4,'U1 has four tool selectors')
+ w.go(1)
+ const bytes=Uint8Array.from(atob('UEsDBBQAAAAIAI5Wm13F/AXxawAAAOEAAAAaAAAATWV0YWRhdGEvc2xpY2VfaW5mby5jb25maWe9j0EKhTAMBa9S4gFaEF21XXoNiW2Uam1E44d/e0U8g281i4Hh2cBlTJO3W0Yhb1cSjCioFvo72HaKKUjiAuqH+SQHdWsMaG/HlHGlIipw5t1B1XXmHqjzoNhPDppH42GmIDfoN/BVR7/HLlBLAQIUAxQAAAAIAI5Wm13F/AXxawAAAOEAAAAaAAAAAAAAAAAAAACAAQAAAABNZXRhZGF0YS9zbGljZV9pbmZvLmNvbmZpZ1BLBQYAAAAAAQABAEgAAACjAAAAAAA='),s=>s.charCodeAt(0))
+ await w.read(new File([bytes],'test.3mf'))
+ check(q('output')?.textContent==='$10.00'&&q('#caption').textContent.includes('2 plates')&&q('#caption span')?.title==='#FF0000','Compressed 3MF, two plates, color and price')
+ check(fit(),'Pricing fits 390px')
+ w.sample()
+ check(q('#breakdown').textContent.includes('$3.06')&&q('output').textContent==='$11.61','Half-cent rounding')
+ q('#weight').value=0;q('#weight').dispatchEvent(new Event('input',{bubbles:true}))
+ check(q('output').textContent==='—','Zero roll mass suppressed')
+ w.go(1)
+ await w.read(new File(['v 0 0 0\nv 30 0 0\nv 0 30 0\nv 0 0 30\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4'],'test.obj'))
+ check(+q('#grams')?.value>0,'OBJ geometry estimate')
+ w.go(1)
+ const stl=new DataView(new ArrayBuffer(284))
+ stl.setUint32(80,4,true)
+ ;[[0,2,1],[0,1,3],[0,3,2],[1,2,3]].forEach((f,i)=>f.forEach((v,j)=>{if(v)stl.setFloat32(96+50*i+12*j+4*(v-1),30,true)}))
+ await w.read(new File([stl.buffer],'test.stl'))
+ check(+q('#grams')?.value>0,'Binary STL geometry estimate')
+ w.go(0)
+}
+</script>

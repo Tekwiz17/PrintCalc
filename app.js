@@ -62,7 +62,7 @@ function sample(){job={name:'Sample · Spiral vase',parts:1,plates:1,colors:['#f
 function pricing(){
  let j=job
  art.innerHTML='<small>Suggested price</small><output></output><div id=breakdown></div>'
- cap.innerHTML=esc(j.name)+`<small>${j.parts||'Unknown'} parts · ${j.plates} plates</small>`+j.colors.map(c=>`<span title="${c}" style="display:inline-block;width:20px;height:20px;border-radius:50%;background:${c};border:1px solid #fff;margin:6px 2px"></span>`).join('')
+ cap.innerHTML=esc(j.name)+`<small>${j.parts||'Unknown'} part${j.parts===1?'':'s'} · ${j.plates} plate${j.plates===1?'':'s'}</small>`+j.colors.map(c=>`<span title="${c}" style="display:inline-block;width:20px;height:20px;border-radius:50%;background:${c};border:1px solid #fff;margin:6px 2px"></span>`).join('')
  let large=j.dimensions?.some((d,i)=>d>config.size[i]+.01)
  form.innerHTML='<h1>Print pricing</h1><p>'+[j.grams?'File weight':'Estimated weight',j.seconds?'file time':'estimated time'].join(' · ')+'. Adjust to match your slicer.</p>'+
  (large?'<p id=warning>Check orientation and build volume. The model may be too large.</p>':'')+
@@ -80,9 +80,11 @@ function pricing(){
  }
  function update(){
   let valid=[...form.querySelectorAll('input')].every(e=>e.value!==''&&e.validity.valid)
-  let material=number('grams')*number('cost')/number('weight'),hours=number('hours'),cost=material+hours*number('running'),price=material*number('factor')+hours*number('rate')
+  const cents=n=>Math.round((n+Number.EPSILON)*100)
+  let raw=number('grams')*number('cost')/number('weight'),material=cents(raw),hours=number('hours')
+  let cost=material+cents(hours*number('running')),price=cents(raw*number('factor'))+cents(hours*number('rate'))
   valid=valid&&Number.isFinite(price+cost)
-  const money=n=>'$'+n.toFixed(2)
+  const money=n=>'$'+(n/100).toFixed(2)
   $('output').textContent=valid?money(price):'—'
   $('#breakdown').innerHTML=valid?`<p>Filament ${money(material)} · Machine ${money(cost-material)}</p><h3>Production cost ${money(cost)}</h3><p>Estimated profit ${money(price-cost)}</p>`:''
   $('#error').textContent=!valid?'Check the values above.':price<cost?'This price is below production cost.':''
